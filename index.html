@@ -1,1 +1,81 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BLOCKS</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #101114;
+            color: #f4f4f4;
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .container {
+            padding: 30px;
+        }
+
+        .logo {
+            font-size: 64px;
+            font-weight: 900;
+            letter-spacing: 10px;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #85858e;
+            letter-spacing: 4px;
+            font-size: 11px;
+            margin-bottom: 45px;
+        }
+
+        button {
+            background: #e8e8e8;
+            color: #111;
+            border: none;
+            padding: 15px 35px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background: #bcbcbc;
+        }
+
+        .version {
+            margin-top: 35px;
+            color: #666;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">BLOCKS</div>
+        <div class="subtitle">A WORLD OF YOUR OWN</div>
+
+        <button onclick="startGame()">START NEW CAREER</button>
+
+        <div class="version">EARLY ACCESS · VERSION 0.1</div>
+    </div>
+
+    <script>
+        function startGame() {
+            alert("Welcome to BLOCKS. Your story starts here.");
+        }
+    </script>
+</body>
+</html>
