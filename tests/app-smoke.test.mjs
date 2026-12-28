@@ -66,7 +66,7 @@ test("main app boots, renders core screens and preserves the V1 save", async () 
   assert.equal(storage.get("insectOlympics.v1"),"{\"old\":\"save-preserved\"}");
 
   click("[data-nav]",{nav:"athletes"});
-  assert.match(screen.innerHTML,/Official Athlete Register/);
+  assert.match(screen.innerHTML,/OFFICIAL ATHLETE REGISTER/);
   assert.equal((screen.innerHTML.match(/data-athlete=/g) || []).length,16);
 
   click("[data-athlete]",{athlete:"jett-hopper"});
