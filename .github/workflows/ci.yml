@@ -1,0 +1,34 @@
+name: Insect Olympics checks
+
+on:
+  push:
+    branches: [insect-olympics]
+    paths:
+      - "index.html"
+      - "styles.css"
+      - "scripts/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run simulation tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check scripts/data.js
+          node --check scripts/engine.js
+          node --check scripts/app.js
