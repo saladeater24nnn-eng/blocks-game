@@ -741,7 +741,12 @@ function importSave(file) {
     try {
       const candidate = JSON.parse(String(reader.result));
       if (!validateImport(candidate)) throw new Error("This file is not a valid Insect Olympics V2 save.");
-      state = candidate;
+      const defaults = initialState();
+      state = {
+        ...defaults,...candidate,
+        recordHistory:Array.isArray(candidate.recordHistory) ? candidate.recordHistory : [],
+        settings:{...defaults.settings,...candidate.settings}
+      };
       saveState();
       page = "home";
       render();
