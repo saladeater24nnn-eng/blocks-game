@@ -48,7 +48,7 @@ function initialState() {
   const personalBests = {};
   const confidence = {};
   for (const athlete of ATHLETES) {
-    athleteCareer[athlete.id] = {starts:0,wins:0,podiums:0,medals:{gold:0,silver:0,bronze:0},points:0,experience:0};
+    athleteCareer[athlete.id] = {starts:0,wins:0,podiums:0,medals:{gold:0,silver:0,bronze:0},points:0,seasonPoints:0,experience:0};
     fatigue[athlete.id] = 0;
     morale[athlete.id] = 70;
     development[athlete.id] = {};
@@ -59,7 +59,7 @@ function initialState() {
     schemaVersion:2, season:1, day:1, playerAthleteId:ATHLETES[0].id,
     athleteCareer,fatigue,morale,development,personalBests,confidence,
     clubPoints:{canopy:0,burrow:0,meadow:0,twilight:0},
-    records:{}, events:[], news:[{headline:"A new season begins",body:"Sixteen athletes, four clubs and six disciplines are ready for the first official meet.",day:1,season:1,type:"season"}],
+    records:{}, recordHistory:[], events:[], news:[{headline:"A new season begins",body:"Sixteen athletes, four clubs and six disciplines are ready for the first official meet.",day:1,season:1,type:"season"}],
     trainingHistory:[], rivalries:{}, seasonHistory:[], nextSeed:24017,
     settings:{surface:"standard"}, legacyNotice:false
   };
@@ -72,7 +72,17 @@ function loadState() {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.schemaVersion === 2 && Array.isArray(parsed.events) && parsed.athleteCareer) {
         const base = initialState();
-        return {...base,...parsed,settings:{...base.settings,...(parsed.settings || {})}};
+        for (const athlete of ATHLETES) {
+          const row = parsed.athleteCareer[athlete.id];
+          if (row && !Number.isFinite(row.seasonPoints)) row.seasonPoints = row.points || 0;
+          if (parsed.fatigue?.[athlete.id] === undefined) parsed.fatigue[athlete.id] = 0;
+          if (parsed.morale?.[athlete.id] === undefined) parsed.morale[athlete.id] = 70;
+          if (!parsed.development?.[athlete.id]) parsed.development[athlete.id] = {};
+          if (!parsed.personalBests?.[athlete.id]) parsed.personalBests[athlete.id] = {};
+          if (!parsed.confidence) parsed.confidence = {};
+          if (parsed.confidence[athlete.id] === undefined) parsed.confidence[athlete.id] = 68;
+        }
+        return {...base,...parsed,recordHistory:parsed.recordHistory || [],settings:{...base.settings,...(parsed.settings || {})}};
       }
     }
   } catch (error) {
@@ -133,8 +143,8 @@ function athlete(id) {
   const bonuses = state.development[id] || {};
   const stats = {};
   for (const stat of STATS) stats[stat] = Math.min(100, base.baseStats[stat] + (bonuses[stat] || 0));
-  const career = state.athleteCareer[id] || {starts:0,wins:0,podiums:0,medals:{gold:0,silver:0,bronze:0},points:0,experience:0};
-  return {...base,stats,fatigue:state.fatigue[id] || 0,morale:state.morale[id] ?? 70,experience:career.experience || 0,career};
+  const career = state.athleteCareer[id] || {starts:0,wins:0,podiums:0,medals:{gold:0,silver:0,bronze:0},points:0,seasonPoints:0,experience:0};
+  return {...base,stats,fatigue:state.fatigue[id] || 0,morale:state.morale[id] ?? 70,confidence:state.confidence[id] ?? 68,experience:career.experience || 0,career};
 }
 
 function allAthletes() {
@@ -435,7 +445,8 @@ function renderRecords() {
     return '<tr><td>' + escapeHtml(event.name) + '</td><td>' + (record ? escapeHtml(athleteData(record.athleteId)?.name || "—") : "Awaiting first mark") + '</td><td>' + (record ? escapeHtml(formatPerformance(event.id,record)) : "—") + '</td><td>' + (record ? 'S' + record.season + ' · D' + record.day : "—") + '</td></tr>';
   }).join("");
   const bestAthletes = allAthletes().sort((a,b) => (b.career.medals.gold - a.career.medals.gold) || (b.career.medals.silver - a.career.medals.silver) || (b.career.medals.bronze - a.career.medals.bronze)).slice(0,8);
-  pageShell('<div class="section-heading" style="margin-top:0"><div><p class="eyebrow">OFFICIAL HISTORICAL ARCHIVE</p><h2>Records are made on the track</h2><p>Records are established and updated only by actual simulated competition results.</p></div><span class="tag">LIVE DATABASE</span></div><section class="panel"><div class="panel-head"><h3>Event records</h3><span class="dim small">BEST VERIFIED RESULT</span></div><table class="results-table"><thead><tr><th>DISCIPLINE</th><th>RECORD HOLDER</th><th>PERFORMANCE</th><th>ESTABLISHED</th></tr></thead><tbody>' + rows + '</tbody></table></section><section class="panel" style="margin-top:14px"><div class="panel-head"><h3>Most decorated athletes</h3></div><table class="mini-table"><thead><tr><th>ATHLETE</th><th>GOLD</th><th>SILVER</th><th>BRONZE</th></tr></thead><tbody>' + bestAthletes.map((item) => '<tr><td>' + escapeHtml(item.name) + '</td><td>' + item.career.medals.gold + '</td><td>' + item.career.medals.silver + '</td><td>' + item.career.medals.bronze + '</td></tr>').join("") + '</tbody></table></section>');
+  const history = state.recordHistory.length ? '<section class="panel" style="margin-top:14px"><div class="panel-head"><h3>Previous record holders</h3><span class="dim small">RETAINED HISTORY</span></div><table class="mini-table"><thead><tr><th>EVENT</th><th>PREVIOUS HOLDER</th><th>MARK</th><th>REPLACED BY</th></tr></thead><tbody>' + state.recordHistory.map((entry) => '<tr><td>' + escapeHtml(EVENT_NAMES[entry.eventId] || entry.eventId) + '</td><td>' + escapeHtml(athleteData(entry.athleteId)?.name || "—") + '</td><td>' + escapeHtml(formatPerformance(entry.eventId,{metric:entry.metric,time:entry.metric,bestMark:entry.metric,bestHeight:entry.metric})) + '</td><td>' + escapeHtml(athleteData(entry.replacedBy)?.name || "—") + '</td></tr>').join("") + '</tbody></table></section>' : '';
+  pageShell('<div class="section-heading" style="margin-top:0"><div><p class="eyebrow">OFFICIAL HISTORICAL ARCHIVE</p><h2>Records are made on the track</h2><p>Records are established and updated only by actual simulated competition results.</p></div><span class="tag">LIVE DATABASE</span></div><section class="panel"><div class="panel-head"><h3>Event records</h3><span class="dim small">BEST VERIFIED RESULT</span></div><table class="results-table"><thead><tr><th>DISCIPLINE</th><th>RECORD HOLDER</th><th>PERFORMANCE</th><th>ESTABLISHED</th></tr></thead><tbody>' + rows + '</tbody></table></section>' + history + '<section class="panel" style="margin-top:14px"><div class="panel-head"><h3>Most decorated athletes</h3></div><table class="mini-table"><thead><tr><th>ATHLETE</th><th>GOLD</th><th>SILVER</th><th>BRONZE</th></tr></thead><tbody>' + bestAthletes.map((item) => '<tr><td>' + escapeHtml(item.name) + '</td><td>' + item.career.medals.gold + '</td><td>' + item.career.medals.silver + '</td><td>' + item.career.medals.bronze + '</td></tr>').join("") + '</tbody></table></section>');
 }
 
 function renderNews() {
@@ -471,12 +482,12 @@ function pushNews(headline, body, type) {
 function advanceDay() {
   state.day += 1;
   if (state.day <= 28) return;
-  const champion = [...ATHLETES].sort((a,b) => (state.athleteCareer[b.id]?.points || 0) - (state.athleteCareer[a.id]?.points || 0))[0];
-  state.seasonHistory.unshift({season:state.season,championId:champion.id,points:state.athleteCareer[champion.id].points,meets:state.events.filter((meet) => meet.season === state.season).length});
+  const champion = [...ATHLETES].sort((a,b) => (state.athleteCareer[b.id]?.seasonPoints || 0) - (state.athleteCareer[a.id]?.seasonPoints || 0))[0];
+  state.seasonHistory.unshift({season:state.season,championId:champion.id,points:state.athleteCareer[champion.id].seasonPoints || 0,meets:state.events.filter((meet) => meet.season === state.season).length});
   state.seasonHistory = state.seasonHistory.slice(0,20);
   state.season += 1;
   state.day = 1;
-  for (const id of Object.keys(state.athleteCareer)) state.athleteCareer[id].points = 0;
+  for (const id of Object.keys(state.athleteCareer)) state.athleteCareer[id].seasonPoints = 0;
   for (const id of Object.keys(state.clubPoints)) state.clubPoints[id] = 0;
   pushNews("Season " + (state.season - 1) + " closed",champion.name + " finished top of the career points table. A new season begins with rankings reset for the title race.","season");
 }
@@ -551,6 +562,7 @@ function startMeet() {
     row.starts += 1;
     row.experience += 4;
     row.points += result.points;
+    row.seasonPoints = (row.seasonPoints || 0) + result.points;
     if (result.position === 1) row.wins += 1;
     if (result.position <= 3) row.podiums += 1;
     if (result.medal) row.medals[result.medal] += 1;
@@ -565,7 +577,11 @@ function startMeet() {
     if (result.position <= 8) state.clubPoints[item.clubId] = (state.clubPoints[item.clubId] || 0) + result.points;
     const previousRecord = state.records[meet.eventId];
     if (isBetterMark(meet.eventId,result,previousRecord)) {
-      if (previousRecord) recordBreaks.push({athleteId:result.athleteId,previousHolderId:previousRecord.athleteId,previousMetric:previousRecord.metric});
+      if (previousRecord) {
+        recordBreaks.push({athleteId:result.athleteId,previousHolderId:previousRecord.athleteId,previousMetric:previousRecord.metric});
+        state.recordHistory.unshift({eventId:meet.eventId,athleteId:previousRecord.athleteId,metric:previousRecord.metric,season:previousRecord.season,day:previousRecord.day,replacedBy:result.athleteId,replacedSeason:state.season,replacedDay:state.day});
+        state.recordHistory = state.recordHistory.slice(0,100);
+      }
       state.records[meet.eventId] = {...result,athleteId:result.athleteId,season:state.season,day:state.day};
     }
   }
@@ -575,8 +591,11 @@ function startMeet() {
   const runnerUp = athleteData(second.athleteId);
   pushNews(winner.name + " wins the " + meet.eventName,formatPerformance(meet.eventId,first) + " secured first place in a field of " + entrants.length + ". " + runnerUp.name + " finished second.","competition");
   if (recordBreaks.length) {
-    const holder = athleteData(recordBreaks[recordBreaks.length - 1].athleteId);
-    pushNews("A new " + meet.eventName + " record",holder.name + " has moved the official event mark to " + formatPerformance(meet.eventId,first) + ". The previous record holder remains in the historical file.","record");
+    const latestBreak = recordBreaks[recordBreaks.length - 1];
+    const holder = athleteData(latestBreak.athleteId);
+    const formerHolder = athleteData(latestBreak.previousHolderId);
+    const recordResult = meet.results.find((result) => result.athleteId === latestBreak.athleteId);
+    pushNews("A new " + meet.eventName + " record",holder.name + " moved the official mark to " + formatPerformance(meet.eventId,recordResult) + ", replacing " + formerHolder.name + " as record holder. The previous mark is retained in the archive.","record");
   }
   const pair = [first.athleteId,second.athleteId].sort().join("|");
   const closeMargin = meet.kind === "run" ? Math.abs(first.metric - second.metric) / Math.max(first.metric,second.metric) < 0.035 : Math.abs(first.metric - second.metric) < 2.5;
