@@ -79,7 +79,7 @@ test("main app boots, renders core screens and preserves the V1 save", async () 
 
   click("[data-nav]",{nav:"competitions"});
   assert.match(screen.innerHTML,/Quick meet builder/i);
-  assert.equal((screen.innerHTML.match(/class="event-card/g) || []).length,6);
+  assert.equal((screen.innerHTML.match(/class="event-card(?: selected)?"/g) || []).length,6);
 
   click("[data-nav]",{nav:"clubs"});
   assert.equal((screen.innerHTML.match(/class="club-card"/g) || []).length,4);
