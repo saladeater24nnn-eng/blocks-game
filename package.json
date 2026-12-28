@@ -1,0 +1,10 @@
+{
+  "name": "insect-olympics",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "A browser-based insect athletics sports simulation.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
