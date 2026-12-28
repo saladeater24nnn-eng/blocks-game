@@ -96,4 +96,12 @@ test("main app boots, renders core screens and preserves the V1 save", async () 
   click("[data-nav]",{nav:"settings"});
   assert.match(screen.innerHTML,/Export career/);
   assert.match(screen.innerHTML,/Import career/);
+
+  storage.set("insectOlympics.v2",JSON.stringify({schemaVersion:2,events:"corrupted",athleteCareer:{}}));
+  await import("../scripts/app.js?corrupt-save-check");
+  const recovered = JSON.parse(storage.get("insectOlympics.v2"));
+  assert.equal(recovered.schemaVersion,2);
+  assert.equal(Object.keys(recovered.athleteCareer).length,16);
+  assert.deepEqual(recovered.events,[]);
+  assert.equal(recovered.legacyNotice,true);
 });
