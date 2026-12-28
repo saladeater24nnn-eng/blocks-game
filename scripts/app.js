@@ -665,7 +665,10 @@ function validateImport(candidate) {
       !isRecord(candidate.morale) || !isRecord(candidate.confidence) ||
       !isRecord(candidate.development) || !isRecord(candidate.personalBests) ||
       !isRecord(candidate.clubPoints) || !isRecord(candidate.records)) return false;
-  if (!Array.isArray(candidate.events) || !Array.isArray(candidate.news)) return false;
+  if (!Array.isArray(candidate.events) || !Array.isArray(candidate.news) ||
+      !Array.isArray(candidate.trainingHistory) || !Array.isArray(candidate.seasonHistory) ||
+      (candidate.recordHistory !== undefined && !Array.isArray(candidate.recordHistory)) ||
+      !isRecord(candidate.rivalries) || !isRecord(candidate.settings)) return false;
   if (!Number.isInteger(candidate.season) || candidate.season < 1 ||
       !Number.isInteger(candidate.day) || candidate.day < 1 || candidate.day > 28) return false;
   if (!ATHLETES.some((item) => item.id === candidate.playerAthleteId)) return false;
@@ -703,10 +706,15 @@ function validateImport(candidate) {
         !Array.isArray(meet.results) || meet.results.length < 2 || meet.results.length > 16 ||
         !Number.isFinite(meet.seed) || !["run","jump"].includes(meet.kind)) return false;
     const entrants = new Set();
+    const eventDefinition = EVENTS.find((event) => event.id === meet.eventId);
+    if (eventDefinition.kind !== meet.kind) return false;
     for (const result of meet.results) {
       if (!isRecord(result) || !ATHLETES.some((item) => item.id === result.athleteId) ||
           entrants.has(result.athleteId) || !Number.isInteger(result.position) ||
           !Number.isFinite(result.metric) || !Number.isFinite(result.points)) return false;
+      if (meet.kind === "run" && (!Number.isFinite(result.time) || !Array.isArray(result.splitTimes))) return false;
+      if (meet.eventId === "longJump" && (!Number.isFinite(result.bestMark) || !Array.isArray(result.attempts))) return false;
+      if (meet.eventId === "highJump" && (!Number.isFinite(result.bestHeight) || !Array.isArray(result.attempts))) return false;
       entrants.add(result.athleteId);
     }
   }
@@ -715,6 +723,15 @@ function validateImport(candidate) {
         !ATHLETES.some((item) => item.id === record.athleteId) || !Number.isFinite(record.metric)) return false;
   }
   if (candidate.news.some((item) => !isRecord(item) || typeof item.headline !== "string" || typeof item.body !== "string")) return false;
+  if (candidate.trainingHistory.some((item) => !isRecord(item) ||
+      !ATHLETES.some((athlete) => athlete.id === item.athleteId) ||
+      typeof item.name !== "string" || typeof item.note !== "string")) return false;
+  if (candidate.recordHistory && candidate.recordHistory.some((item) => !isRecord(item) ||
+      !EVENTS.some((event) => event.id === item.eventId) ||
+      !ATHLETES.some((athlete) => athlete.id === item.athleteId) ||
+      !ATHLETES.some((athlete) => athlete.id === item.replacedBy) ||
+      !Number.isFinite(item.metric))) return false;
+  if (candidate.settings.surface && !["standard","firm","soft"].includes(candidate.settings.surface)) return false;
   return true;
 }
 
