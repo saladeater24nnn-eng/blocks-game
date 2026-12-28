@@ -70,19 +70,32 @@ function loadState() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.schemaVersion === 2 && Array.isArray(parsed.events) && parsed.athleteCareer) {
+      if (validateImport(parsed)) {
         const base = initialState();
-        for (const athlete of ATHLETES) {
-          const row = parsed.athleteCareer[athlete.id];
-          if (row && !Number.isFinite(row.seasonPoints)) row.seasonPoints = row.points || 0;
-          if (parsed.fatigue?.[athlete.id] === undefined) parsed.fatigue[athlete.id] = 0;
-          if (parsed.morale?.[athlete.id] === undefined) parsed.morale[athlete.id] = 70;
-          if (!parsed.development?.[athlete.id]) parsed.development[athlete.id] = {};
-          if (!parsed.personalBests?.[athlete.id]) parsed.personalBests[athlete.id] = {};
-          if (!parsed.confidence) parsed.confidence = {};
-          if (parsed.confidence[athlete.id] === undefined) parsed.confidence[athlete.id] = 68;
+        const athleteCareer = {...base.athleteCareer};
+        for (const item of ATHLETES) {
+          const savedCareer = parsed.athleteCareer[item.id];
+          athleteCareer[item.id] = {
+            ...base.athleteCareer[item.id],
+            ...savedCareer,
+            seasonPoints:Number.isFinite(savedCareer.seasonPoints) ? savedCareer.seasonPoints : savedCareer.points,
+            medals:{...base.athleteCareer[item.id].medals,...savedCareer.medals}
+          };
         }
-        return {...base,...parsed,recordHistory:parsed.recordHistory || [],settings:{...base.settings,...(parsed.settings || {})}};
+        return {
+          ...base,...parsed,athleteCareer,
+          fatigue:{...base.fatigue,...parsed.fatigue},
+          morale:{...base.morale,...parsed.morale},
+          development:{...base.development,...parsed.development},
+          personalBests:{...base.personalBests,...parsed.personalBests},
+          confidence:{...base.confidence,...parsed.confidence},
+          clubPoints:{...base.clubPoints,...parsed.clubPoints},
+          recordHistory:Array.isArray(parsed.recordHistory) ? parsed.recordHistory : [],
+          trainingHistory:Array.isArray(parsed.trainingHistory) ? parsed.trainingHistory : [],
+          seasonHistory:Array.isArray(parsed.seasonHistory) ? parsed.seasonHistory : [],
+          rivalries:parsed.rivalries || {},
+          settings:{...base.settings,...(parsed.settings || {})}
+        };
       }
     }
   } catch (error) {
@@ -638,9 +651,71 @@ function exportSave() {
   notify("Career save exported.");
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isFiniteInRange(value, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
+  return Number.isFinite(value) && value >= minimum && value <= maximum;
+}
+
 function validateImport(candidate) {
-  if (!candidate || candidate.schemaVersion !== 2 || !candidate.athleteCareer || !Array.isArray(candidate.events) || !candidate.development) return false;
-  return ATHLETES.every((item) => candidate.athleteCareer[item.id] && candidate.fatigue && Number.isFinite(candidate.fatigue[item.id]));
+  if (!isRecord(candidate) || candidate.schemaVersion !== 2) return false;
+  if (!isRecord(candidate.athleteCareer) || !isRecord(candidate.fatigue) ||
+      !isRecord(candidate.morale) || !isRecord(candidate.confidence) ||
+      !isRecord(candidate.development) || !isRecord(candidate.personalBests) ||
+      !isRecord(candidate.clubPoints) || !isRecord(candidate.records)) return false;
+  if (!Array.isArray(candidate.events) || !Array.isArray(candidate.news)) return false;
+  if (!Number.isInteger(candidate.season) || candidate.season < 1 ||
+      !Number.isInteger(candidate.day) || candidate.day < 1 || candidate.day > 28) return false;
+  if (!ATHLETES.some((item) => item.id === candidate.playerAthleteId)) return false;
+  if (!Number.isFinite(candidate.nextSeed)) return false;
+
+  for (const item of ATHLETES) {
+    const id = item.id;
+    const career = candidate.athleteCareer[id];
+    if (!isRecord(career) || !isRecord(career.medals)) return false;
+    for (const field of ["starts","wins","podiums","points","experience"]) {
+      if (!isFiniteInRange(career[field])) return false;
+    }
+    if (career.seasonPoints !== undefined && !isFiniteInRange(career.seasonPoints)) return false;
+    for (const medal of ["gold","silver","bronze"]) {
+      if (!isFiniteInRange(career.medals[medal])) return false;
+    }
+    if (!isFiniteInRange(candidate.fatigue[id],0,100) ||
+        !isFiniteInRange(candidate.morale[id],0,100) ||
+        !isFiniteInRange(candidate.confidence[id],0,100)) return false;
+    if (!isRecord(candidate.development[id]) || !isRecord(candidate.personalBests[id])) return false;
+    for (const [stat,value] of Object.entries(candidate.development[id])) {
+      if (!STATS.includes(stat) || !isFiniteInRange(value,0,100)) return false;
+    }
+    for (const [eventId,result] of Object.entries(candidate.personalBests[id])) {
+      if (!EVENTS.some((event) => event.id === eventId) || !isRecord(result) ||
+          result.athleteId !== id || !Number.isFinite(result.metric)) return false;
+    }
+  }
+
+  for (const team of CLUBS) {
+    if (!isFiniteInRange(candidate.clubPoints[team.id])) return false;
+  }
+  for (const meet of candidate.events) {
+    if (!isRecord(meet) || !EVENTS.some((event) => event.id === meet.eventId) ||
+        !Array.isArray(meet.results) || meet.results.length < 2 || meet.results.length > 16 ||
+        !Number.isFinite(meet.seed) || !["run","jump"].includes(meet.kind)) return false;
+    const entrants = new Set();
+    for (const result of meet.results) {
+      if (!isRecord(result) || !ATHLETES.some((item) => item.id === result.athleteId) ||
+          entrants.has(result.athleteId) || !Number.isInteger(result.position) ||
+          !Number.isFinite(result.metric) || !Number.isFinite(result.points)) return false;
+      entrants.add(result.athleteId);
+    }
+  }
+  for (const [eventId,record] of Object.entries(candidate.records)) {
+    if (!EVENTS.some((event) => event.id === eventId) || !isRecord(record) ||
+        !ATHLETES.some((item) => item.id === record.athleteId) || !Number.isFinite(record.metric)) return false;
+  }
+  if (candidate.news.some((item) => !isRecord(item) || typeof item.headline !== "string" || typeof item.body !== "string")) return false;
+  return true;
 }
 
 function importSave(file) {
