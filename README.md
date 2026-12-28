@@ -45,6 +45,7 @@ The GitHub connection used for this build cannot change repository Pages setting
 - scripts/engine.js — deterministic event simulation and result formatting
 - scripts/app.js — screens, career state, training, rankings, records and saves
 - tests/engine.test.mjs — simulation and data tests
+- tests/app-smoke.test.mjs — app startup, screen navigation and save-recovery tests
 
 ## Tests
 
