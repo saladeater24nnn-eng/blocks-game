@@ -55,18 +55,27 @@ export function eventSkill(athlete, eventId) {
   return weight ? total / weight : 0;
 }
 
-function adjustedSkill(athlete, event) {
+function adjustedSkill(athlete, event, conditions = {}) {
   const base = eventSkill(athlete, event.id);
   const fatigue = clamp(athlete.fatigue ?? 0, 0, 100);
   const morale = clamp(athlete.morale ?? 70, 0, 100);
+  const confidence = clamp(athlete.confidence ?? 68, 0, 100);
   const experience = Math.min(2, Math.max(0, (athlete.experience ?? 0) * 0.08));
-  return clamp(base - fatigue * 0.065 + (morale - 70) * 0.035 + experience, 1, 100);
+  const traits = [athlete.trait, athlete.secondTrait];
+  let traitBonus = 0;
+  if (traits.includes("Natural Talent")) traitBonus += 0.55;
+  if (traits.includes("Technical Specialist") && (event.id === "hurdles" || event.kind === "jump")) traitBonus += 1.15;
+  if (traits.includes("Big Occasion Performer") && conditions.majorFinal) traitBonus += 1.65;
+  const fatigueCost = traits.includes("Mentally Tough") ? 0.058 : 0.065;
+  return clamp(base - fatigue * fatigueCost + (morale - 70) * 0.035 + (confidence - 68) * 0.025 + experience + traitBonus, 1, 100);
 }
 
 function simulateRun(event, athlete, seed, conditions = {}) {
   const random = makeRng(hashSeed(seed, athlete.id, event.id));
-  const skill = adjustedSkill(athlete, event);
+  const skill = adjustedSkill(athlete, event, conditions);
   const consistency = athlete.stats?.Consistency ?? athlete.baseStats.Consistency ?? 70;
+  const traits = [athlete.trait, athlete.secondTrait];
+  const consistencyFactor = traits.includes("Consistent Performer") ? 0.72 : traits.includes("Unpredictable") ? 1.55 : 1;
   const focus = athlete.stats?.Focus ?? athlete.baseStats.Focus ?? 70;
   const endurance = athlete.stats?.Endurance ?? athlete.baseStats.Endurance ?? 70;
   const stamina = athlete.stats?.Stamina ?? athlete.baseStats.Stamina ?? 70;
@@ -81,14 +90,16 @@ function simulateRun(event, athlete, seed, conditions = {}) {
   let previousSpeed = 0;
   for (let segment = 1; segment <= event.segments; segment += 1) {
     const progress = segment / event.segments;
-    const launch = 0.73 + 0.27 * (1 - Math.exp(-progress * 5.4));
+    const launch = (0.73 + 0.27 * (1 - Math.exp(-progress * 5.4))) *
+      (traits.includes("Fast Starter") && progress <= 0.2 ? 1.018 : 1) *
+      (traits.includes("Explosive Finisher") && progress >= 0.78 ? 1.012 : 1);
     const fatigueResistance = 1 - event.fatigue * (1 - endurance / 100) * Math.pow(progress, 1.45);
     const staminaResistance = 1 - event.fatigue * 0.38 * (1 - stamina / 100) * progress;
     const lateDrive = event.id === "run400" ? 1 + Math.max(0, progress - 0.72) * (stamina + athlete.stats?.Composure * 0.4 - 68) * 0.0009 : 1;
     const hurdle = event.hurdles && [5, 9, 13, 17].includes(segment)
       ? 1 - (0.012 + (100 - technique) * 0.00036) * (1.12 - (athlete.stats?.Balance ?? athlete.baseStats.Balance) / 280)
       : 1;
-    const noise = 1 + (random() - 0.5) * (0.008 + (100 - consistency) * 0.00072);
+    const noise = 1 + (random() - 0.5) * (0.008 + (100 - consistency) * 0.00072) * consistencyFactor;
     const lapse = random() < (100 - focus) * 0.00023 ? 0.94 : 1;
     const courseHandling = 1 + (adaptation - 70) * 0.00012;
     let speed = (event.baseSpeed + skill * event.speedScale) * launch * fatigueResistance * staminaResistance * lateDrive * hurdle * noise * lapse * courseHandling * surface * temperature;
@@ -114,15 +125,16 @@ function simulateRun(event, athlete, seed, conditions = {}) {
   };
 }
 
-function simulateLongJump(event, athlete, seed) {
+function simulateLongJump(event, athlete, seed, conditions = {}) {
   const random = makeRng(hashSeed(seed, athlete.id, event.id));
-  const skill = adjustedSkill(athlete, event);
+  const skill = adjustedSkill(athlete, event, conditions);
   const technique = athlete.stats?.Technique ?? athlete.baseStats.Technique;
   const coordination = athlete.stats?.Coordination ?? athlete.baseStats.Coordination;
   const balance = athlete.stats?.Balance ?? athlete.baseStats.Balance;
   const attempts = [];
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const foulChance = clamp(0.018 + (100 - technique) * 0.00075 + (100 - balance) * 0.00025, 0.02, 0.12);
+    const technicalTrait = [athlete.trait, athlete.secondTrait].includes("Technical Specialist") ? 0.008 : 0;
+    const foulChance = clamp(0.018 + (100 - technique) * 0.00075 + (100 - balance) * 0.00025 - technicalTrait, 0.01, 0.12);
     const foul = random() < foulChance;
     const takeoffQuality = 0.94 + coordination * 0.00055 + (random() - 0.5) * 0.11;
     const mark = Math.max(0, 23 + skill * 0.52 + takeoffQuality * 5 + (random() - 0.5) * 5.2);
@@ -142,9 +154,9 @@ function simulateLongJump(event, athlete, seed) {
   };
 }
 
-function simulateHighJump(event, athlete, seed) {
+function simulateHighJump(event, athlete, seed, conditions = {}) {
   const random = makeRng(hashSeed(seed, athlete.id, event.id));
-  const skill = adjustedSkill(athlete, event);
+  const skill = adjustedSkill(athlete, event, conditions);
   const technique = athlete.stats?.Technique ?? athlete.baseStats.Technique;
   const composure = athlete.stats?.Composure ?? athlete.baseStats.Composure;
   const focus = athlete.stats?.Focus ?? athlete.baseStats.Focus;
@@ -188,8 +200,8 @@ export function simulateEvent(eventId, athletes, seed, conditions = {}) {
   const results = athletes.map((athlete) => {
     if (!athlete || !athlete.id || !athlete.baseStats) throw new Error("Invalid athlete in competition field.");
     if (event.kind === "run") return simulateRun(event, athlete, seed, conditions);
-    if (event.id === "longJump") return simulateLongJump(event, athlete, seed);
-    return simulateHighJump(event, athlete, seed);
+    if (event.id === "longJump") return simulateLongJump(event, athlete, seed, conditions);
+    return simulateHighJump(event, athlete, seed, conditions);
   });
   results.sort((a, b) => event.kind === "run" ? a.metric - b.metric : b.metric - a.metric);
   results.forEach((result, index) => {
