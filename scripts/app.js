@@ -251,7 +251,7 @@ function renderCareer() {
       metricCard("Career victories",selected.career.wins,"Competition wins") +
       metricCard("Development rate",selected.developmentRate.toFixed(2) + "×","Potential-informed growth") +
     '</div>' +
-    '<div class="section-heading"><div><p class="eyebrow">TRAINING FACILITY</p><h2>Choose today's programme</h2><p>One session advances the sporting calendar by one day.</p></div><button class="button" data-action="rest">Rest & recover</button></div>' +
+    '<div class="section-heading"><div><p class="eyebrow">TRAINING FACILITY</p><h2>Choose today&#39;s programme</h2><p>One session advances the sporting calendar by one day.</p></div><button class="button" data-action="rest">Rest & recover</button></div>' +
     '<div class="training-grid">' + trainingCards + '</div>' +
     '<div class="dashboard-grid"><section class="panel"><div class="panel-head"><h3>Development attributes</h3><span class="tag">15 PRIMARY STATS</span></div><div class="stat-list">' + STATS.map((stat) => '<div class="stat-row"><span>' + escapeHtml(stat) + '</span><div class="stat-track"><i style="width:' + selected.stats[stat] + '%"></i></div><strong>' + Math.round(selected.stats[stat]) + '</strong></div>').join("") + '</div></section><section class="panel"><div class="panel-head"><h3>Training history</h3><span class="dim small">LATEST 5</span></div>' + log + '</section></div>'
   );
