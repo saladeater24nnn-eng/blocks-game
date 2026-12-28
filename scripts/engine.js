@@ -79,6 +79,7 @@ function simulateRun(event, athlete, seed, conditions = {}) {
   const focus = athlete.stats?.Focus ?? athlete.baseStats.Focus ?? 70;
   const endurance = athlete.stats?.Endurance ?? athlete.baseStats.Endurance ?? 70;
   const stamina = athlete.stats?.Stamina ?? athlete.baseStats.Stamina ?? 70;
+  const composure = athlete.stats?.Composure ?? athlete.baseStats.Composure ?? 70;
   const reaction = athlete.stats?.["Reaction Time"] ?? athlete.baseStats["Reaction Time"] ?? 70;
   const technique = athlete.stats?.Technique ?? athlete.baseStats.Technique ?? 70;
   const adaptation = athlete.stats?.Adaptability ?? athlete.baseStats.Adaptability ?? 70;
@@ -95,7 +96,7 @@ function simulateRun(event, athlete, seed, conditions = {}) {
       (traits.includes("Explosive Finisher") && progress >= 0.78 ? 1.012 : 1);
     const fatigueResistance = 1 - event.fatigue * (1 - endurance / 100) * Math.pow(progress, 1.45);
     const staminaResistance = 1 - event.fatigue * 0.38 * (1 - stamina / 100) * progress;
-    const lateDrive = event.id === "run400" ? 1 + Math.max(0, progress - 0.72) * (stamina + athlete.stats?.Composure * 0.4 - 68) * 0.0009 : 1;
+    const lateDrive = event.id === "run400" ? 1 + Math.max(0, progress - 0.72) * (stamina + composure * 0.4 - 68) * 0.0009 : 1;
     const hurdle = event.hurdles && [5, 9, 13, 17].includes(segment)
       ? 1 - (0.012 + (100 - technique) * 0.00036) * (1.12 - (athlete.stats?.Balance ?? athlete.baseStats.Balance) / 280)
       : 1;
